@@ -1,0 +1,41 @@
+# Virtual environment
+venv/
+.env/
+*.egg-info/
+
+# Python compiled files
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Environment variables
+.env
+
+# Vector store (can be rebuilt)
+vector_store/
+
+# Streamlit configuration
+.streamlit/
+
+# Logs
+*.log
+logs/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+dist/
+build/
+
+# Test files
+test_*.py
