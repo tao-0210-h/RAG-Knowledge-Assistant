@@ -39,25 +39,50 @@ const favorites = [
     { id: 2, query_log_id: 4, question: '年假规定', answer: '满一年 5 天，每增一年加 1 天，最多 15 天', confidence: 92, date: '2025-07-04', time: '11:00' }
 ]
 
+const stopWords = new Set(['的', '了', '是', '在', '有', '和', '与', '或', '不', '也', '都', '就', '要', '会', '能', '可', '这', '那', '什么', '怎么', '如何', '哪些', '多少'])
+
+const getKeywords = (q) => {
+    const cleaned = q.toLowerCase().replace(/[？?！!，,。.\s、；;：:（）()【】\[\]"'"']/g, ' ')
+    const tokens = cleaned.split(/\s+/).filter((w) => w.length >= 1 && !stopWords.has(w))
+    const results = []
+    for (const t of tokens) {
+        if (t.length <= 2) { results.push(t); continue }
+        for (let i = 0; i <= t.length - 2; i++) {
+            results.push(t.substring(i, i + 2))
+        }
+        results.push(t)
+    }
+    return [...new Set(results.filter((w) => w.length >= 1))]
+}
+
 const getAnswer = (q) => {
-    const matched = knowledge.filter((k) => {
+    const keywords = getKeywords(q)
+    const scored = knowledge.map((k) => {
         const c = k.content.toLowerCase()
-        return q.toLowerCase().split(/[，,。\s]/).some((w) => w.length >= 2 && c.includes(w))
-    })
-    if (!matched.length) {
+        let score = 0
+        for (const kw of keywords) {
+            if (kw.length >= 2 && c.includes(kw)) score += kw.length
+            else if (kw.length === 1 && c.includes(kw)) score += 0.5
+        }
+        return { ...k, _score: score }
+    }).filter((k) => k._score > 0).sort((a, b) => b._score - a._score)
+
+    if (!scored.length) {
         return { answer: `关于「${q}」，当前知识库暂未匹配到相关内容，您可尝试更换关键词。`, sources: [], confidence: 0 }
     }
     return {
-        answer: matched[0].content,
-        sources: matched.slice(0, 3).map((m, i) => ({ source: m.source, page: i + 1, similarity_score: 95 - i * 8 })),
-        confidence: 95
+        answer: scored[0].content,
+        sources: scored.slice(0, 3).map((m, i) => ({ source: m.source, page: i + 1, similarity_score: 95 - i * 8 })),
+        confidence: Math.min(98, 70 + Math.round(scored[0]._score * 5))
     }
 }
+
+const parseBody = (c) => typeof c.data === 'string' ? JSON.parse(c.data || '{}') : (c.data || {})
 
 const mocks = {
     'POST:/api/v1/auth/login': async (c) => {
         await delay(500)
-        const b = JSON.parse(c.data || '{}')
+        const b = parseBody(c)
         if (users[b.username] && users[b.username].password === b.password) {
             return { code: 0, data: { token: 'mock-' + Date.now(), user_info: { id: 1, username: b.username, display_name: users[b.username].display_name, department: users[b.username].department, is_active: true } } }
         }
@@ -66,7 +91,7 @@ const mocks = {
 
     'POST:/api/v1/auth/register': async (c) => {
         await delay(500)
-        const b = JSON.parse(c.data || '{}')
+        const b = parseBody(c)
         if (!b.username || !b.password) throw { response: { status: 400, data: { detail: '用户名和密码不能为空' } } }
         if (users[b.username]) throw { response: { status: 400, data: { detail: '用户名已存在' } } }
         users[b.username] = { password: b.password, display_name: b.display_name || b.username, department: b.department || '' }
@@ -80,25 +105,25 @@ const mocks = {
 
     'POST:/api/v1/query': async (c) => {
         await delay(1200)
-        const b = JSON.parse(c.data || '{}')
+        const b = parseBody(c)
         const r = getAnswer(b.question || '')
-        return { code: 0, data: { query_log_id: 100 + Math.floor(Math.random() * 900), answer: r.answer, sources: r.sources, confidence: r.confidence } }
+        return { answer: r.answer, sources: r.sources, confidence: r.confidence, query_log_id: 100 + Math.floor(Math.random() * 900) }
     },
 
-    'POST:/api/v1/feedback': async () => { await delay(200); return { code: 0, data: { id: 1 } } },
-    'GET:/api/v1/feedback': async () => { await delay(100); return { code: 0, data: { list: [], total: 0 } } },
-    'DELETE:/api/v1/feedback': async () => { await delay(100); return { code: 0 } },
-    'GET:/api/v1/hot_topics': async () => { await delay(100); return { code: 0, data: hotTopics } },
-    'GET:/api/v1/knowledge/overview': async () => { await delay(100); return { code: 0, data: { total_documents: 4, total_chunks: 31, total_queries: 1280 } } },
+    'POST:/api/v1/feedback': async () => { await delay(200); return { id: 1 } },
+    'GET:/api/v1/feedback': async () => { await delay(100); return { list: [], total: 0 } },
+    'DELETE:/api/v1/feedback': async () => { await delay(100); return {} },
+    'GET:/api/v1/hot_topics': async () => { await delay(100); return { hot_topics: hotTopics } },
+    'GET:/api/v1/knowledge/overview': async () => { await delay(100); return { total_documents: 4, total_chunks: 31, total_queries: 1280 } },
     'GET:/api/v1/health': async () => { await delay(50); return { status: 'healthy', version: '4.0.0' } },
-    'POST:/api/v1/favorites': async () => { await delay(150); return { code: 0, data: { id: Date.now() } } },
-    'GET:/api/v1/favorites': async () => { await delay(200); return { code: 0, data: { list: favorites, total: favorites.length } } },
-    'GET:/api/v1/favorites/check': async () => { await delay(80); return { code: 0, data: { is_favorited: false } } },
-    'POST:/api/v1/auth/avatar': async () => { await delay(200); return { code: 0, data: { avatar_url: '' } } },
+    'POST:/api/v1/favorites': async () => { await delay(150); return { favorited: true, message: '已收藏' } },
+    'GET:/api/v1/favorites': async () => { await delay(200); return { items: favorites, total: favorites.length } },
+    'GET:/api/v1/favorites/check': async () => { await delay(80); return { favorited: false } },
+    'POST:/api/v1/auth/avatar': async () => { await delay(200); return { avatar: '' } },
 
     'POST:/admin/login': async (c) => {
         await delay(500)
-        const b = JSON.parse(c.data || '{}')
+        const b = parseBody(c)
         if (b.username === 'admin' && b.password === 'admin123') {
             return { code: 0, data: { token: 'mock-admin-' + Date.now(), admin_info: { username: 'admin', role: 'super_admin' } } }
         }
@@ -147,7 +172,8 @@ const findMock = (method, url) => {
 
 export const setupMockInterceptor = (axiosInstance) => {
     axiosInstance.interceptors.request.use(async (config) => {
-        const handler = findMock(config.method.toUpperCase(), config.url)
+        const fullUrl = (config.baseURL || '') + config.url
+        const handler = findMock(config.method.toUpperCase(), fullUrl)
         if (handler) {
             try {
                 const result = await handler(config)
