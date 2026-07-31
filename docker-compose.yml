@@ -1,0 +1,32 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: novatech-backend
+    ports:
+      - "5000:5000"
+    environment:
+      - APP_ENV=production
+      - USE_SQLITE=true
+      - VECTOR_STORE_DIR=/app/chroma_data
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-your_deepseek_api_key_here}
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin123}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-novatech_admin_secret_key_2026_secure}
+    volumes:
+      - chroma_data:/app/chroma_data
+      - ./data:/app/data
+      - ./knowledge_base:/app/knowledge_base
+      - ./models:/app/models
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:5000/health" ]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+
+volumes:
+  chroma_data:
+    driver: local

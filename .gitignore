@@ -1,41 +1,56 @@
-# Virtual environment
+# ==================== Python ====================
 venv/
-.env/
-*.egg-info/
-
-# Python compiled files
+venv311/
+.venv/
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
+*.egg-info/
+.eggs/
 
-# Environment variables
+# ==================== Environment ====================
 .env
+.env.production
+.env.local
 
-# Vector store (can be rebuilt)
+# ==================== Database / Runtime ====================
+data/novatech.db
+data/uploads/
+data/chroma_data/
+chroma_data/
 vector_store/
 
-# Streamlit configuration
-.streamlit/
+# ==================== Frontend ====================
+frontend/node_modules/
+node_modules/
+frontend/dist/
 
-# Logs
-*.log
-logs/
-
-# IDE
+# ==================== IDE ====================
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
 
-# OS
+# ==================== OS ====================
 .DS_Store
 Thumbs.db
+ehthumbs.db
+Desktop.ini
 
-# Build artifacts
-dist/
+# ==================== Logs ====================
+*.log
+logs/
+
+# ==================== Build ====================
 build/
+*.tsbuildinfo
 
-# Test files
-test_*.py
+# ==================== Streamlit ====================
+.streamlit/
+
+# ==================== Temp ====================
+tmp/
+temp/
+.cache/
