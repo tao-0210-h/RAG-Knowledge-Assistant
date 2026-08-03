@@ -1,16 +1,29 @@
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
+from sqlalchemy import event
 from sqlalchemy.orm import DeclarativeBase
 from backend.config.settings import settings
 
 connect_args = {}
 if settings.USE_SQLITE:
-    connect_args = {"check_same_thread": False}
+    connect_args = {
+        "check_same_thread": False,
+        "timeout": 30,
+    }
 
 engine = create_async_engine(
     settings.DATABASE_URL,
     echo=False,
     connect_args=connect_args
 )
+
+# 确保 SQLite 使用 UTF-8 编码和正确的 PRAGMA
+if settings.USE_SQLITE:
+    @event.listens_for(engine.sync_engine, "connect")
+    def set_sqlite_pragma(dbapi_connection, connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
 
 async_session = async_sessionmaker(
     engine,

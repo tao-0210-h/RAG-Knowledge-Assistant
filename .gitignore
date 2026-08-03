@@ -15,10 +15,13 @@ __pycache__/
 .env.local
 
 # ==================== Database / Runtime ====================
-data/novatech.db
+data/*.db
+data/*.db-shm
+data/*.db-wal
 data/uploads/
 data/chroma_data/
-chroma_data/
+data/vector_store/
+data/logs/
 vector_store/
 
 # ==================== Frontend ====================
@@ -54,3 +57,18 @@ build/
 tmp/
 temp/
 .cache/
+
+# ==================== 模型权重 (87MB+, 代码有HuggingFace自动下载回退) ====================
+models/
+
+# ==================== 临时测试脚本 ====================
+tmp_test_rag.py
+tmp_verify.py
+final_verify.py
+test_zhengzhuan.py
+test_api_zhengzhuan.py
+test_zhengzhuan.ps1
+
+# ==================== PowerShell 临时输出 ====================
+CLIXML
+*.clixml

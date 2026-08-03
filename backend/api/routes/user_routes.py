@@ -271,13 +271,34 @@ async def delete_feedback(
 
 
 @router.get("/hot_topics", response_model=HotTopicsResponse)
-async def hot_topics(limit: int = 6):
+async def hot_topics(limit: int = 6, db: AsyncSession = Depends(get_db)):
     try:
+        # 优先从数据库获取按点击量排序的热门话题
+        from backend.db.models import HotTopic
+        from sqlalchemy import select
+        
+        result = await db.execute(
+            select(HotTopic.topic)
+            .where(HotTopic.is_active == True)
+            .order_by(HotTopic.click_count.desc(), HotTopic.sort_order.asc())
+            .limit(limit)
+        )
+        db_topics = [row[0] for row in result.fetchall()]
+        
+        if db_topics:
+            return {"hot_topics": db_topics}
+        
+        # 数据库无数据时，使用RAG引擎的默认话题
         topics = rag_engine.get_hot_topics(limit=limit)
         return {"hot_topics": topics}
     except Exception as e:
         logger.error(f"Hot topics error: {e}")
-        return {"hot_topics": []}
+        # 出错时回退到RAG引擎
+        try:
+            topics = rag_engine.get_hot_topics(limit=limit)
+            return {"hot_topics": topics}
+        except:
+            return {"hot_topics": []}
 
 
 @router.get("/knowledge/overview", response_model=KnowledgeOverviewResponse)

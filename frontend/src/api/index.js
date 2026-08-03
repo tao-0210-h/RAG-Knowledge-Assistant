@@ -1,18 +1,15 @@
 import axios from 'axios'
-import { setupMockInterceptor } from '@/mock/index.js'
 
+// 本地开发模式：使用真实后端 API，禁用 mock 拦截器
 const userApi = axios.create({
   baseURL: '/api/v1',
   timeout: 60000
 })
 
 const adminApi = axios.create({
-  baseURL: '/admin',
+  baseURL: '/api/admin',
   timeout: 60000
 })
-
-setupMockInterceptor(userApi)
-setupMockInterceptor(adminApi)
 
 adminApi.interceptors.request.use((config) => {
   const token = localStorage.getItem('admin_token')
@@ -27,7 +24,7 @@ adminApi.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       localStorage.removeItem('admin_token')
-      window.location.href = '#/admin/login'
+      window.location.href = '/admin/login'
     }
     return Promise.reject(error)
   }
@@ -47,7 +44,7 @@ userApi.interceptors.response.use(
     if (error.response?.status === 401) {
       localStorage.removeItem('user_token')
       localStorage.removeItem('user_info')
-      window.location.href = '#/login'
+      window.location.href = '/login'
     }
     return Promise.reject(error)
   }
@@ -64,6 +61,9 @@ export const userGetProfile = () => userApi.get('/auth/me')
 export const userUpdateProfile = (data) => userApi.put('/auth/me', data)
 
 export const queryKnowledge = (question) => userApi.post('/query', { question })
+
+export const getQueryHistory = (page = 1, pageSize = 100) =>
+  userApi.get(`/query-history?page=${page}&page_size=${pageSize}`)
 
 export const submitFeedback = (queryLogId, rating, comment = null) => {
   const body = { query_log_id: queryLogId, rating }

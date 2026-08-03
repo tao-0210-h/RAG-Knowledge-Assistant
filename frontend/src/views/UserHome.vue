@@ -49,12 +49,6 @@
             </el-icon>
             <span>帮助中心</span>
           </el-menu-item>
-          <el-menu-item index="intro">
-            <el-icon>
-              <Reading />
-            </el-icon>
-            <span>项目介绍</span>
-          </el-menu-item>
         </el-menu>
 
         <div class="user-section">
@@ -63,7 +57,6 @@
           <el-avatar v-else :size="36" :icon="UserFilled" style="background-color: #e5e7eb; color: #6b7280" />
           <div class="user-info">
             <div class="user-name">{{ currentUser.display_name || currentUser.username || '用户' }}</div>
-            <div class="user-role">{{ currentUser.department || 'NovaTech 员工' }}</div>
           </div>
           <el-dropdown trigger="click" @command="handleUserCommand">
             <el-icon class="user-menu-icon">
@@ -235,19 +228,23 @@
                 <h2>历史记录</h2>
                 <p>查看您之前的查询记录</p>
               </div>
-              <el-empty v-if="history.length === 0" description="暂无历史记录" />
+              <div v-if="historyLoading" class="history-loading">
+                <el-icon class="is-loading" :size="32"><Loading /></el-icon>
+                <p>加载历史记录中...</p>
+              </div>
+              <el-empty v-else-if="history.length === 0" description="暂无历史记录" />
               <div v-else class="history-list">
                 <el-card v-for="(item, index) in history" :key="index" class="history-card" shadow="never" hoverable
                   @click="viewDetail(item)">
                   <div class="history-item">
                     <div class="history-main">
-                      <div class="history-question">{{ item.question }}</div>
-                      <div class="history-answer">{{ item.answer }}</div>
+                      <div class="history-question">{{ item.question || '未知问题' }}</div>
+                      <div v-if="item.answer" class="history-answer">{{ item.answer }}</div>
                       <div class="history-meta">
                         <el-tag size="small" :type="getTagType(item.confidence)">
                           置信度: {{ item.confidence }}%
                         </el-tag>
-                        <span class="history-time">{{ item.date }} {{ item.time }}</span>
+                        <span v-if="item.date || item.time" class="history-time">{{ item.date }} {{ item.time }}</span>
                       </div>
                     </div>
                     <el-button :icon="isFavorite(item) ? StarFilled : Star" circle
@@ -418,12 +415,12 @@
 import { ref, reactive, onMounted, nextTick, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { queryKnowledge, getHotTopics, submitFeedback, userGetProfile, userUpdateProfile, toggleFavorite as toggleFavoriteApi, getFavorites as getFavoritesApi } from '@/api/index.js'
+import { queryKnowledge, getHotTopics, submitFeedback, userGetProfile, userUpdateProfile, toggleFavorite as toggleFavoriteApi, getFavorites as getFavoritesApi, getQueryHistory } from '@/api/index.js'
 import { marked } from 'marked'
 import {
   Cpu, HomeFilled, Document, Star, StarFilled, QuestionFilled,
   UserFilled, Search, Promotion, Refresh, RefreshLeft, ArrowDown,
-  SwitchButton, Plus, ChatDotRound, Edit, Check, Upload
+  SwitchButton, Plus, ChatDotRound, Edit, Check, Upload, Loading
 } from '@element-plus/icons-vue'
 
 marked.setOptions({
@@ -438,6 +435,7 @@ const messages = ref([])
 const hotTopics = ref([])
 const isLoading = ref(false)
 const history = ref([])
+const historyLoading = ref(false)
 const favorites = ref([])
 const chatMessagesRef = ref(null)
 const avatarInputRef = ref(null)
@@ -474,12 +472,12 @@ const currentUser = computed(() => {
 })
 
 const DEFAULT_HOT_TOPICS = [
-  '公司年假有多少天',
-  '报销多久内提交',
-  '忘记打卡怎么办',
-  '加班如何申请',
-  '社保缴纳比例',
-  '转正流程是什么'
+  '年假规定',
+  '工作时间',
+  '考勤制度',
+  '员工福利',
+  '报销流程',
+  '节日福利'
 ]
 
 onMounted(() => {
@@ -514,14 +512,35 @@ const fetchHotTopics = async () => {
   }
 }
 
-const loadHistory = () => {
-  const saved = localStorage.getItem('chat_history')
-  if (saved) {
-    try {
-      history.value = JSON.parse(saved)
-    } catch {
+const loadHistory = async () => {
+  historyLoading.value = true
+  try {
+    const response = await getQueryHistory(1, 100)
+    const data = response.data?.data || response.data || {}
+    const items = data.items || data.list || []
+    if (items.length > 0) {
+      // 按时间倒序排列（最新记录在最上方）
+      const sortedItems = [...items].sort((a, b) => {
+        const timeA = a.timestamp ? new Date(a.timestamp).getTime() : 0
+        const timeB = b.timestamp ? new Date(b.timestamp).getTime() : 0
+        return timeB - timeA
+      })
+      history.value = sortedItems.map(item => ({
+        question: item.question || '',
+        answer: item.answer || '',
+        confidence: item.confidence <= 1 ? Math.round((item.confidence || 0) * 100) : (item.confidence || 0),
+        query_log_id: item.id || item.query_log_id,
+        date: item.timestamp ? new Date(item.timestamp).toLocaleDateString('zh-CN') : '',
+        time: item.timestamp ? new Date(item.timestamp).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) : ''
+      }))
+    } else {
       history.value = []
     }
+  } catch (error) {
+    console.error('加载历史记录失败:', error)
+    history.value = []
+  } finally {
+    historyLoading.value = false
   }
 }
 
@@ -541,8 +560,8 @@ const loadFavorites = async () => {
 
 const saveHistory = (newItem) => {
   const updated = [newItem, ...history.value.filter(h => h.question !== newItem.question)]
-  history.value = updated.slice(0, 20)
-  localStorage.setItem('chat_history', JSON.stringify(updated.slice(0, 20)))
+  history.value = updated.slice(0, 100)
+  localStorage.setItem('chat_history', JSON.stringify(updated.slice(0, 100)))
 }
 
 const isFavorite = (item) => {
@@ -670,10 +689,6 @@ const handleToggleFavorite = async (msg) => {
 }
 
 const handleMenuSelect = (key) => {
-  if (key === 'intro') {
-    router.push('/intro')
-    return
-  }
   currentMenu.value = key
   if (key === 'favorites') {
     loadFavorites()
@@ -794,6 +809,9 @@ const handleAvatarChange = async (event) => {
     const avatarPath = response.data.avatar
     userAvatarUrl.value = window.location.origin + avatarPath
     profileForm.avatar = avatarPath
+    const userInfo = JSON.parse(localStorage.getItem('user_info') || '{}')
+    userInfo.avatar = avatarPath
+    localStorage.setItem('user_info', JSON.stringify(userInfo))
     ElMessage.success('头像更新成功')
   } catch (error) {
     ElMessage.error('头像上传失败')
@@ -977,14 +995,18 @@ const handleUserCommand = async (command) => {
   min-height: 100vh;
   height: 100vh;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .content-wrapper {
   max-width: 900px;
   margin: 0 auto;
+  width: 100%;
   height: 100%;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .welcome-state {
@@ -1442,6 +1464,7 @@ const handleUserCommand = async (command) => {
 .page-header {
   margin-bottom: 32px;
   padding: 48px 32px 0;
+  flex-shrink: 0;
 }
 
 .page-header h2 {
@@ -1456,16 +1479,40 @@ const handleUserCommand = async (command) => {
   color: var(--text-secondary);
 }
 
+.history-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 80px 32px;
+  color: var(--text-secondary);
+}
+
+.history-loading p {
+  margin: 0;
+  font-size: 14px;
+}
+
 .history-list,
 .favorites-list {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 0 32px;
+  padding: 0 24px 24px 32px;
   overflow-y: auto;
+  /* 默认最多显示8条：8*150px卡片高度 + 7*16px间距 + 24px底部padding */
+  /* 同时不超过视口高度（减去顶部标题区约200px）防止整页滚动 */
+  max-height: min(1328px, calc(100vh - 200px));
+  flex: none;
+  scrollbar-gutter: stable;
+  /* Firefox 滚动条样式 */
+  scrollbar-width: thin;
+  scrollbar-color: #d1d5db transparent;
 }
 
 .history-card {
+  flex-shrink: 0;
   border-radius: 12px !important;
   border: 1px solid var(--border-color) !important;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
@@ -1724,22 +1771,27 @@ const handleUserCommand = async (command) => {
   }
 }
 
-.chat-messages::-webkit-scrollbar,
-.welcome-state::-webkit-scrollbar,
-.history-list::-webkit-scrollbar {
-  width: 6px;
+/* 历史记录列表滚动条 - 简洁样式 */
+.history-list::-webkit-scrollbar,
+.favorites-list::-webkit-scrollbar {
+  width: 8px;
 }
 
-.chat-messages::-webkit-scrollbar-thumb,
-.welcome-state::-webkit-scrollbar-thumb,
-.history-list::-webkit-scrollbar-thumb {
+.history-list::-webkit-scrollbar-track,
+.favorites-list::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 4px;
+}
+
+.history-list::-webkit-scrollbar-thumb,
+.favorites-list::-webkit-scrollbar-thumb {
   background: #d1d5db;
-  border-radius: 3px;
+  border-radius: 4px;
+  transition: background 0.2s;
 }
 
-.chat-messages::-webkit-scrollbar-thumb:hover,
-.welcome-state::-webkit-scrollbar-thumb:hover,
-.history-list::-webkit-scrollbar-thumb:hover {
+.history-list::-webkit-scrollbar-thumb:hover,
+.favorites-list::-webkit-scrollbar-thumb:hover {
   background: #9ca3af;
 }
 </style>

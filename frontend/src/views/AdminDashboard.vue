@@ -125,8 +125,9 @@
 
         <div class="stats-cards">
           <div class="stat-card stat-blue">
+            <div class="stat-glow"></div>
             <div class="stat-icon-wrap">
-              <el-icon :size="22"><FolderOpened /></el-icon>
+              <el-icon :size="24"><FolderOpened /></el-icon>
             </div>
             <div class="stat-detail">
               <div class="stat-value">{{ stats.totalDocs }}</div>
@@ -135,13 +136,14 @@
             <div class="stat-trend" :class="{ up: !stats.docsChange.startsWith('-'), down: stats.docsChange.startsWith('-') }">
               <el-icon v-if="!stats.docsChange.startsWith('-')"><ArrowUp /></el-icon>
               <el-icon v-else><ArrowDown /></el-icon>
-              <span class="trend-value">较上周 {{ stats.docsChange }}</span>
+              <span class="trend-value">{{ stats.docsChange }}</span>
             </div>
           </div>
 
           <div class="stat-card stat-green">
+            <div class="stat-glow"></div>
             <div class="stat-icon-wrap">
-              <el-icon :size="22"><ChatLineRound /></el-icon>
+              <el-icon :size="24"><ChatLineRound /></el-icon>
             </div>
             <div class="stat-detail">
               <div class="stat-value">{{ stats.totalQueries }}</div>
@@ -155,12 +157,13 @@
           </div>
 
           <div class="stat-card stat-orange">
+            <div class="stat-glow"></div>
             <div class="stat-icon-wrap">
-              <el-icon :size="22"><CircleCheck /></el-icon>
+              <el-icon :size="24"><CircleCheck /></el-icon>
             </div>
             <div class="stat-detail">
               <div class="stat-value">{{ stats.answerRate }}%</div>
-              <div class="stat-label">回答采纳率</div>
+              <div class="stat-label">平均置信度</div>
             </div>
             <div class="stat-trend" :class="{ up: !stats.rateChange.startsWith('-'), down: stats.rateChange.startsWith('-') }">
               <el-icon v-if="!stats.rateChange.startsWith('-')"><ArrowUp /></el-icon>
@@ -170,17 +173,48 @@
           </div>
 
           <div class="stat-card stat-purple">
+            <div class="stat-glow"></div>
             <div class="stat-icon-wrap">
-              <el-icon :size="22"><Star /></el-icon>
+              <el-icon :size="24"><Star /></el-icon>
             </div>
             <div class="stat-detail">
               <div class="stat-value">{{ stats.helpfulCount }}<span class="stat-divider">·</span>{{ stats.uselessCount }}</div>
-              <div class="stat-label">用户反馈</div>
+              <div class="stat-label">好评 · 差评</div>
             </div>
             <div class="stat-trend" :class="{ up: !stats.feedbackChange.startsWith('-'), down: stats.feedbackChange.startsWith('-') }">
               <el-icon v-if="!stats.feedbackChange.startsWith('-')"><ArrowUp /></el-icon>
               <el-icon v-else><ArrowDown /></el-icon>
               <span class="trend-value">{{ stats.feedbackChange }}</span>
+            </div>
+          </div>
+
+          <div class="stat-card stat-cyan">
+            <div class="stat-glow"></div>
+            <div class="stat-icon-wrap">
+              <el-icon :size="24"><UserFilled /></el-icon>
+            </div>
+            <div class="stat-detail">
+              <div class="stat-value">{{ stats.activeUsers }}</div>
+              <div class="stat-label">活跃用户</div>
+            </div>
+            <div class="stat-trend up">
+              <el-icon><ArrowUp /></el-icon>
+              <span class="trend-value">活跃</span>
+            </div>
+          </div>
+
+          <div class="stat-card stat-rose">
+            <div class="stat-glow"></div>
+            <div class="stat-icon-wrap">
+              <el-icon :size="24"><Clock /></el-icon>
+            </div>
+            <div class="stat-detail">
+              <div class="stat-value">{{ stats.todayQueries }}</div>
+              <div class="stat-label">今日提问</div>
+            </div>
+            <div class="stat-trend up">
+              <el-icon><ArrowUp /></el-icon>
+              <span class="trend-value">今日</span>
             </div>
           </div>
         </div>
@@ -435,7 +469,7 @@ import {
   Cpu, FolderOpened, ChatLineRound, CircleCheck, Star,
   UserFilled, SwitchButton, Upload, Refresh, Document,
   View, Edit, Delete, ArrowUp, ArrowDown, UploadFilled,
-  DataAnalysis, Setting, Medal, CircleClose
+  DataAnalysis, Setting, Medal, CircleClose, Clock
 } from '@element-plus/icons-vue'
 
 const router = useRouter()
@@ -474,7 +508,7 @@ const queryLogPageSize = ref(10)
 const queryLogLoading = ref(false)
 
 const stats = reactive({
-  totalDocs: 4,
+  totalDocs: 0,
   docsChange: '+0',
   totalQueries: 0,
   queriesChange: '+0%',
@@ -482,14 +516,16 @@ const stats = reactive({
   rateChange: '+0%',
   helpfulCount: 0,
   uselessCount: 0,
-  feedbackChange: '+0%'
+  feedbackChange: '+0%',
+  activeUsers: 0,
+  todayQueries: 0
 })
 
 const dateRange = ref([])
 
 const chartData = reactive({
-  labels: ['06-03', '06-04', '06-05', '06-06', '06-07', '06-08', '06-09'],
-  series: [15, 22, 18, 30, 25, 35, 32]
+  labels: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+  series: [28, 42, 35, 58, 48, 22, 16]
 })
 
 const chartMax = computed(() => Math.max(...chartData.series) * 1.2 || 40)
@@ -554,24 +590,28 @@ const fetchDashboardStats = async () => {
   try {
     const response = await adminDashboard()
     const data = response.data?.data || response.data
-    if (data) {
+    if (data && typeof data === 'object') {
       stats.totalDocs = data.total_documents ?? stats.totalDocs
       stats.totalQueries = data.total_queries ?? stats.totalQueries
-      if (data.avg_confidence != null) {
-        stats.answerRate = Math.round(data.avg_confidence)
-      }
-      stats.helpfulCount = data.helpful_count ?? 0
-      stats.uselessCount = data.useless_count ?? 0
-      stats.docsChange = data.docs_change ?? '+0'
-      stats.queriesChange = data.queries_change ?? '+0%'
-      stats.rateChange = data.rate_change ?? '+0%'
-      stats.feedbackChange = data.feedback_change ?? '+0'
+      stats.answerRate = data.avg_confidence ?? stats.answerRate
+      stats.helpfulCount = data.helpful_count ?? stats.helpfulCount
+      stats.uselessCount = data.useless_count ?? stats.uselessCount
+      stats.docsChange = data.docs_change ?? stats.docsChange
+      stats.queriesChange = data.queries_change ?? stats.queriesChange
+      stats.rateChange = data.rate_change ?? stats.rateChange
+      stats.feedbackChange = data.feedback_change ?? stats.feedbackChange
+      stats.activeUsers = data.active_users ?? stats.activeUsers
+      stats.todayQueries = data.today_queries ?? stats.todayQueries
       if (data.recent_queries && data.recent_queries.length) {
         queryLogs.value = data.recent_queries
       }
+      console.log('Dashboard stats updated:', {
+        helpfulCount: stats.helpfulCount,
+        uselessCount: stats.uselessCount
+      })
     }
   } catch (e) {
-    console.warn('Dashboard stats fetch failed:', e)
+    console.error('Dashboard stats fetch failed:', e)
   }
 }
 
@@ -764,12 +804,12 @@ const truncateText = (text, max) => {
 .admin-layout {
   display: flex;
   min-height: 100vh;
-  background: #f5f6fa;
+  background: linear-gradient(135deg, #f0f4f8 0%, #e8edf5 50%, #f0f4f8 100%);
 }
 
 .sidebar {
   width: 220px;
-  background: #1e1f2e;
+  background: linear-gradient(180deg, #1e1f2e 0%, #2d2e44 100%);
   color: #fff;
   display: flex;
   flex-direction: column;
@@ -777,6 +817,7 @@ const truncateText = (text, max) => {
   height: 100vh;
   left: 0;
   top: 0;
+  box-shadow: 4px 0 20px rgba(0, 0, 0, 0.1);
 }
 
 .logo-section {
@@ -820,29 +861,32 @@ const truncateText = (text, max) => {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 11px 14px;
-  border-radius: 8px;
-  color: rgba(255, 255, 255, 0.65);
+  padding: 12px 14px;
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.6);
   font-size: 14px;
   cursor: pointer;
-  margin-bottom: 4px;
-  transition: all 0.2s;
+  margin-bottom: 6px;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   user-select: none;
+  font-weight: 500;
 }
 
 .nav-item:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.95);
+  transform: translateX(4px);
 }
 
 .nav-item.active {
   background: linear-gradient(135deg, #6366f1 0%, #7c3aed 100%);
   color: #fff;
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
+  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4);
+  transform: translateX(4px);
 }
 
 .nav-label {
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .user-section {
@@ -901,29 +945,32 @@ const truncateText = (text, max) => {
 }
 
 .page-title h1 {
-  font-size: 22px;
-  font-weight: 700;
-  color: #1a1a2e;
+  font-size: 24px;
+  font-weight: 800;
+  color: #1e293b;
   margin: 0 0 6px;
+  letter-spacing: -0.5px;
 }
 
 .page-title p {
   font-size: 14px;
-  color: #8c8c9a;
+  color: #64748b;
   margin: 0;
+  font-weight: 500;
 }
 
 .page-actions {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   flex-shrink: 0;
 }
 
 .content-card {
-  background: #fff;
-  border-radius: 14px;
-  padding: 24px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  background: linear-gradient(145deg, #ffffff 0%, #f8fafc 100%);
+  border-radius: 16px;
+  padding: 26px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.8);
 }
 
 .file-cell {
@@ -951,87 +998,160 @@ const truncateText = (text, max) => {
 
 .stats-cards {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 20px;
   margin-bottom: 24px;
 }
 
 .stat-card {
-  background: #fff;
-  border-radius: 14px;
-  padding: 22px;
+  background: linear-gradient(145deg, #ffffff 0%, #f8fafc 100%);
+  border-radius: 16px;
+  padding: 24px;
   display: flex;
   align-items: center;
-  gap: 14px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  gap: 16px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06), 0 0 0 1px rgba(255, 255, 255, 0.8) inset;
   position: relative;
+  overflow: hidden;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+}
+
+.stat-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(255, 255, 255, 0.8) inset;
+}
+
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  border-radius: 16px 16px 0 0;
+}
+
+.stat-blue::before { background: linear-gradient(90deg, #3b82f6, #60a5fa); }
+.stat-green::before { background: linear-gradient(90deg, #22c55e, #4ade80); }
+.stat-orange::before { background: linear-gradient(90deg, #f97316, #fb923c); }
+.stat-purple::before { background: linear-gradient(90deg, #a855f7, #c084fc); }
+.stat-cyan::before { background: linear-gradient(90deg, #06b6d4, #22d3ee); }
+.stat-rose::before { background: linear-gradient(90deg, #f43f5e, #fb7185); }
+
+.stat-glow {
+  position: absolute;
+  top: -20px;
+  right: -20px;
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  opacity: 0.15;
+  transition: all 0.3s ease;
+}
+
+.stat-blue .stat-glow { background: radial-gradient(circle, #3b82f6 0%, transparent 70%); }
+.stat-green .stat-glow { background: radial-gradient(circle, #22c55e 0%, transparent 70%); }
+.stat-orange .stat-glow { background: radial-gradient(circle, #f97316 0%, transparent 70%); }
+.stat-purple .stat-glow { background: radial-gradient(circle, #a855f7 0%, transparent 70%); }
+.stat-cyan .stat-glow { background: radial-gradient(circle, #06b6d4 0%, transparent 70%); }
+.stat-rose .stat-glow { background: radial-gradient(circle, #f43f5e 0%, transparent 70%); }
+
+.stat-card:hover .stat-glow {
+  opacity: 0.25;
+  transform: scale(1.2);
 }
 
 .stat-icon-wrap {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
   color: #fff;
   flex-shrink: 0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  transition: transform 0.3s ease;
+}
+
+.stat-card:hover .stat-icon-wrap {
+  transform: scale(1.05) rotate(-5deg);
 }
 
 .stat-blue .stat-icon-wrap { background: linear-gradient(135deg, #3b82f6, #2563eb); }
 .stat-green .stat-icon-wrap { background: linear-gradient(135deg, #22c55e, #16a34a); }
 .stat-orange .stat-icon-wrap { background: linear-gradient(135deg, #f97316, #ea580c); }
 .stat-purple .stat-icon-wrap { background: linear-gradient(135deg, #a855f7, #9333ea); }
+.stat-cyan .stat-icon-wrap { background: linear-gradient(135deg, #06b6d4, #0891b2); }
+.stat-rose .stat-icon-wrap { background: linear-gradient(135deg, #f43f5e, #e11d48); }
 
 .stat-detail {
   flex: 1;
+  position: relative;
+  z-index: 1;
 }
 
 .stat-value {
-  font-size: 24px;
-  font-weight: 700;
-  color: #1a1a2e;
-  line-height: 1.2;
+  font-size: 28px;
+  font-weight: 800;
+  color: #1e293b;
+  line-height: 1.1;
+  letter-spacing: -0.5px;
+  background: linear-gradient(135deg, #1e293b 0%, #475569 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
 }
 
 .stat-divider {
-  margin: 0 2px;
-  color: #ccc;
+  margin: 0 4px;
+  color: #94a3b8;
   font-weight: 400;
+  -webkit-text-fill-color: #94a3b8;
 }
 
 .stat-label {
   font-size: 13px;
-  color: #8c8c9a;
-  margin-top: 4px;
+  color: #64748b;
+  margin-top: 6px;
+  font-weight: 500;
+  letter-spacing: 0.3px;
 }
 
 .stat-trend {
   position: absolute;
-  top: 12px;
-  right: 14px;
+  top: 16px;
+  right: 16px;
   font-size: 11px;
-  color: #8c8c9a;
+  color: #94a3b8;
   display: flex;
   align-items: center;
   gap: 2px;
+  padding: 4px 8px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(4px);
+  z-index: 2;
 }
 
 .stat-trend.up {
-  color: #22c55e;
+  color: #16a34a;
+  background: rgba(34, 197, 94, 0.1);
 }
 
 .stat-trend.down {
-  color: #ef4444;
+  color: #dc2626;
+  background: rgba(239, 68, 68, 0.1);
 }
 
 .trend-value {
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .charts-row {
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
+  grid-template-columns: 1.3fr 1fr;
   gap: 20px;
 }
 
@@ -1041,7 +1161,7 @@ const truncateText = (text, max) => {
   align-items: center;
   justify-content: center;
   padding: 40px 20px;
-  color: #9ca3af;
+  color: #94a3b8;
 }
 
 .empty-state p {
@@ -1051,44 +1171,51 @@ const truncateText = (text, max) => {
 
 .empty-hint {
   font-size: 12px;
-  color: #d1d5db;
+  color: #cbd5e1;
 }
 
 .chart-card {
-  min-height: 340px;
+  min-height: 360px;
+  background: linear-gradient(145deg, #ffffff 0%, #f8fafc 100%);
+  border-radius: 16px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.8);
 }
 
 .card-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 16px;
+  margin-bottom: 20px;
 }
 
 .card-title {
-  font-size: 15px;
-  font-weight: 600;
-  color: #1a1a2e;
+  font-size: 16px;
+  font-weight: 700;
+  color: #1e293b;
+  letter-spacing: 0.3px;
 }
 
 .chart-legend {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 12px;
-  color: #8c8c9a;
+  color: #64748b;
+  font-weight: 500;
 }
 
 .legend-dot {
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
-  background: #6366f1;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.4);
 }
 
 .line-chart {
   width: 100%;
-  height: 240px;
+  height: 260px;
 }
 
 .chart-svg {
@@ -1099,44 +1226,84 @@ const truncateText = (text, max) => {
 .bar-chart {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   padding-top: 4px;
 }
 
 .bar-item {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .bar-label {
   font-size: 13px;
-  color: #4a4a5e;
-  font-weight: 500;
+  color: #334155;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
+
+.bar-label::before {
+  content: '';
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #f1f5f9, #e2e8f0);
+  text-align: center;
+  line-height: 20px;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.bar-item:nth-child(1) .bar-label::before { content: '1'; background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #fff; }
+.bar-item:nth-child(2) .bar-label::before { content: '2'; background: linear-gradient(135deg, #a78bfa, #8b5cf6); color: #fff; }
+.bar-item:nth-child(3) .bar-label::before { content: '3'; background: linear-gradient(135deg, #f472b6, #ec4899); color: #fff; }
+.bar-item:nth-child(4) .bar-label::before { content: '4'; background: linear-gradient(135deg, #34d399, #10b981); color: #fff; }
+.bar-item:nth-child(5) .bar-label::before { content: '5'; background: linear-gradient(135deg, #60a5fa, #3b82f6); color: #fff; }
 
 .bar-track {
   position: relative;
-  height: 24px;
-  background: #f5f6fa;
-  border-radius: 12px;
+  height: 28px;
+  background: linear-gradient(90deg, #f1f5f9 0%, #e2e8f0 100%);
+  border-radius: 14px;
   overflow: visible;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.05);
 }
 
 .bar-fill {
   height: 100%;
-  border-radius: 12px;
-  transition: width 0.6s ease;
+  border-radius: 14px;
+  transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  position: relative;
+}
+
+.bar-fill::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.3) 0%, transparent 100%);
+  border-radius: 14px 14px 0 0;
 }
 
 .bar-value {
   position: absolute;
-  right: -32px;
+  right: -36px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 12px;
-  color: #8c8c9a;
-  font-weight: 600;
+  font-size: 13px;
+  color: #475569;
+  font-weight: 700;
+  background: #fff;
+  padding: 2px 8px;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
 .date-filter {
@@ -1146,25 +1313,39 @@ const truncateText = (text, max) => {
 .feedback-summary {
   display: flex;
   gap: 40px;
-  padding: 20px;
+  padding: 32px 20px;
 }
 
 .feedback-stat {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  padding: 24px 32px;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #ffffff 0%, #f8fafc 100%);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+  transition: transform 0.3s ease;
+}
+
+.feedback-stat:hover {
+  transform: translateY(-4px);
 }
 
 .feedback-num {
-  font-size: 28px;
-  font-weight: 700;
-  color: #1a1a2e;
+  font-size: 32px;
+  font-weight: 800;
+  color: #1e293b;
+  background: linear-gradient(135deg, #1e293b 0%, #475569 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
 }
 
 .feedback-label {
-  font-size: 13px;
-  color: #8c8c9a;
+  font-size: 14px;
+  color: #64748b;
+  font-weight: 500;
 }
 
 .config-form {

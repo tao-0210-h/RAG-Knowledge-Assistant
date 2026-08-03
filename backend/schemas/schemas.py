@@ -88,6 +88,7 @@ class DashboardStats(BaseModel):
     queries_change: str = "+0%"
     rate_change: str = "+0%"
     feedback_change: str = "+0%"
+    active_users: int = 0
 
 
 class DocumentUploadResponse(BaseModel):

@@ -120,13 +120,6 @@
         </el-tabs>
 
         <div class="login-footer">
-          <el-link type="info" :underline="false" @click="goIntro">
-            <el-icon>
-              <Reading />
-            </el-icon>
-            <span>项目介绍</span>
-          </el-link>
-          <el-divider direction="vertical" />
           <el-link type="info" :underline="false" @click="goAdmin">
             <el-icon>
               <Setting />
@@ -266,10 +259,6 @@ const handleRegister = async () => {
   } finally {
     isLoading.value = false
   }
-}
-
-const goIntro = () => {
-  router.push('/intro')
 }
 
 const goAdmin = () => {

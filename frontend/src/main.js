@@ -1,5 +1,5 @@
 import { createApp } from 'vue'
-import { createRouter, createWebHashHistory } from 'vue-router'
+import { createRouter, createWebHistory } from 'vue-router'
 import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
@@ -8,13 +8,11 @@ import UserHome from './views/UserHome.vue'
 import UserLogin from './views/UserLogin.vue'
 import AdminLogin from './views/AdminLogin.vue'
 import AdminDashboard from './views/AdminDashboard.vue'
-import IntroPage from './views/IntroPage.vue'
 import './style.css'
 
 const router = createRouter({
-  history: createWebHashHistory(),
+  history: createWebHistory(),
   routes: [
-    { path: '/intro', name: 'IntroPage', component: IntroPage },
     { path: '/login', name: 'UserLogin', component: UserLogin },
     { path: '/', name: 'UserHome', component: UserHome, meta: { requiresUserAuth: true } },
     { path: '/admin/login', name: 'AdminLogin', component: AdminLogin },

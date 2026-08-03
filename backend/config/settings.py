@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     VECTOR_SEARCH_K: int = 10
     VECTOR_FALLBACK_TOP_K: int = 5
     QUERY_EXPAND_MAX: int = 10
+    RELEVANCE_THRESHOLD: float = 0.45
+    ANSWER_COVERAGE_THRESHOLD: float = 0.35
 
     LLM_MODEL: str = "deepseek-v4-pro"
     LLM_TEMPERATURE: float = 0.0
